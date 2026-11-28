@@ -1,0 +1,165 @@
+{
+	"geode": "5.11.2",
+	"gd": {
+		"win": "2.2081"
+	},
+	"id": "me.clearance-checker",
+	"name": "Macro Clearance Checker",
+	"version": "v1.0.0",
+	"developer": "me",
+	"description": "Loads a GDR2 macro (Eclipse) and measures how many frames of room every click and release has.",
+	"settings": {
+		"max-back": {
+			"type": "int",
+			"name": "Frames to check backward",
+			"description": "How many frames EARLIER each input is moved (one at a time) when testing for room.",
+			"default": 7,
+			"min": 0,
+			"max": 60
+		},
+		"max-forward": {
+			"type": "int",
+			"name": "Frames to check forward",
+			"description": "How many frames LATER each input is moved (one at a time) when testing for room.",
+			"default": 7,
+			"min": 0,
+			"max": 60
+		},
+		"step-size": {
+			"type": "int",
+			"name": "Step size",
+			"description": "Frames moved per test. 1 tests every frame; 2 skips every other frame (faster, less precise).",
+			"default": 1,
+			"min": 1,
+			"max": 10
+		},
+		"list-max": {
+			"type": "int",
+			"name": "List max",
+			"description": "Highest clearance total that gets a row in the top-left list. Totals above this still show a number on the player but are not counted.",
+			"default": 7,
+			"min": 1,
+			"max": 20
+		},
+		"stop-early": {
+			"type": "bool",
+			"name": "Stop searching past list max",
+			"description": "Stops testing an input once its total already exceeds the list max. Faster, but numbers above the list max are then not exact.",
+			"default": false
+		},
+		"test-clicks": {
+			"type": "bool",
+			"name": "Test clicks",
+			"default": true
+		},
+		"test-releases": {
+			"type": "bool",
+			"name": "Test releases",
+			"default": true
+		},
+		"test-p1": {
+			"type": "bool",
+			"name": "Test player 1 inputs",
+			"default": true
+		},
+		"test-p2": {
+			"type": "bool",
+			"name": "Test player 2 inputs",
+			"default": true
+		},
+		"verify-horizon": {
+			"type": "int",
+			"name": "Verify horizon (frames)",
+			"description": "How long after a moved input the run must keep surviving to count as a pass. 0 = until the end of the level (slow, most accurate).",
+			"default": 240,
+			"min": 0,
+			"max": 2400
+		},
+		"early-exit": {
+			"type": "bool",
+			"name": "Early exit when states match",
+			"description": "Counts a test as a pass once the player's state matches the original run again for a few frames. Much faster.",
+			"default": true
+		},
+		"exact-mode": {
+			"type": "bool",
+			"name": "Exact mode (slow)",
+			"description": "Re-runs the level from the very start for every test instead of using snapshots. Very slow, but avoids any snapshot inaccuracy.",
+			"default": false
+		},
+		"frame-offset": {
+			"type": "int",
+			"name": "Frame offset",
+			"description": "Shifts when macro inputs are applied. Leave at 0 unless Auto offset fails.",
+			"default": 0,
+			"min": -5,
+			"max": 5
+		},
+		"auto-offset": {
+			"type": "bool",
+			"name": "Auto-detect frame offset",
+			"description": "If the unmodified macro dies, also tries offsets of +1, -1, +2 and -2 around the value above.",
+			"default": true
+		},
+		"budget-ms": {
+			"type": "int",
+			"name": "Work per frame (ms)",
+			"description": "How long the analysis may run each real frame. Higher = faster analysis but a choppier game while it runs.",
+			"default": 20,
+			"min": 1,
+			"max": 200
+		},
+		"auto-play": {
+			"type": "bool",
+			"name": "Auto-play after analysis",
+			"description": "Starts playing the macro with the live counter as soon as analysis finishes.",
+			"default": true
+		},
+		"show-list": {
+			"type": "bool",
+			"name": "Show list (top-left)",
+			"default": true
+		},
+		"list-scale": {
+			"type": "float",
+			"name": "List size",
+			"default": 0.55,
+			"min": 0.2,
+			"max": 1.5
+		},
+		"show-numbers": {
+			"type": "bool",
+			"name": "Show numbers on the player",
+			"description": "Draws each input's total over the player icon (in front of it) when the input happens. In dual mode it is always drawn on player 1.",
+			"default": true
+		},
+		"number-scale": {
+			"type": "float",
+			"name": "Number size",
+			"default": 0.45,
+			"min": 0.1,
+			"max": 2.0
+		},
+		"number-opacity": {
+			"type": "int",
+			"name": "Number opacity",
+			"default": 255,
+			"min": 0,
+			"max": 255
+		},
+		"max-labels": {
+			"type": "int",
+			"name": "Max numbers kept in the level",
+			"description": "Oldest numbers are removed once this many exist.",
+			"default": 500,
+			"min": 10,
+			"max": 5000
+		},
+		"export-csv": {
+			"type": "bool",
+			"name": "Export CSV after analysis",
+			"description": "Saves every input's earlier / later / total to the mod's save folder.",
+			"default": true
+		}
+	}
+}
