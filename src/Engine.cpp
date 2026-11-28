@@ -220,6 +220,7 @@ void Engine::fail(std::string const& msg) {
 // ------------------------------------------------------------------ run control
 
 void Engine::initRunState() {
+    m_logged = 0;
     m_sched = m_macro.inputs;
     m_cursor = 0;
     m_held[0] = m_held[1] = false;
@@ -341,10 +342,13 @@ void Engine::drive(PlayLayer* pl, float dt, std::function<void(float)> const& st
     }
 
     if (m_phase == Phase::Scan) {
-        setStatus("Scanning baseline (frame offset " + std::to_string(m_offset) + ")...");
+        setStatus("Scanning baseline | offset " + std::to_string(m_offset) + " | tick " +
+                  std::to_string(m_t) + " | inputs applied " + std::to_string(m_cursor) + "/" +
+                  std::to_string(m_sched.size()));
     } else if (m_phase == Phase::Branch) {
         setStatus("Analyzing input " + std::to_string(m_orderPos + 1) + "/" +
-                  std::to_string(m_order.size()) + "  (" + std::to_string(m_testsRun) + " tests)");
+                  std::to_string(m_order.size()) + " | " + std::to_string(m_testsRun) + " tests | tick " +
+                  std::to_string(m_t));
     }
 }
 
@@ -389,7 +393,14 @@ bool Engine::sameState(TickState const& a, TickState const& b) {
 void Engine::inject(PlayLayer* pl, int64_t t) {
     while (m_cursor < m_sched.size() && static_cast<int64_t>(m_sched[m_cursor].frame) + m_offset <= t) {
         auto const in = m_sched[m_cursor];
-        pl->handleButton(in.down, in.button, !in.player2);
+        if (m_logged < 6) {
+            ++m_logged;
+            log::info("inject #{}: frame={} (+offset {}) tick={} progress={} down={} p2={}",
+                      m_cursor, in.frame, m_offset, t, pl->m_gameState.m_currentProgress, in.down, in.player2);
+        }
+        // NOTE: despite the binding's parameter name, this argument is "is player 2"
+        // (xdBot and ToastyReplay both pass the macro's player2 flag straight through).
+        pl->handleButton(in.down, in.button, in.player2);
         m_held[in.player2 ? 1 : 0] = in.down;
         if (m_phase == Phase::Playing) onPlayedInput(pl, m_cursor);
         ++m_cursor;
@@ -525,7 +536,7 @@ static void syncHold(PlayLayer* pl, PlayerObject* p, bool isP1, bool want) {
     bool cur = false;
     auto it = p->m_holdingButtons.find(1);
     if (it != p->m_holdingButtons.end()) cur = it->second;
-    if (cur != want) pl->handleButton(want, 1, isP1);
+    if (cur != want) pl->handleButton(want, 1, !isP1); // argument means "is player 2"
 }
 
 void Engine::restoreSnapshot(PlayLayer* pl) {
@@ -576,6 +587,8 @@ void Engine::afterStep(PlayLayer* pl) {
 }
 
 void Engine::onScanFailed(PlayLayer* pl) {
+    log::warn("scan failed: died at tick {} with offset {} ({} of {} inputs applied)", m_failTick, m_offset,
+              m_cursor, m_sched.size());
     if (m_offsetIdx + 1 < m_offsetCandidates.size()) {
         m_offset = m_offsetCandidates[++m_offsetIdx];
         m_p0Valid = false;
@@ -589,6 +602,7 @@ void Engine::onScanFailed(PlayLayer* pl) {
 }
 
 void Engine::onScanDone(PlayLayer* pl) {
+    log::info("scan ok: finished at tick {} with offset {}", m_lastTick, m_offset);
     m_order.clear();
     for (size_t i = 0; i < m_macro.inputs.size(); ++i) {
         auto const& in = m_macro.inputs[i];
