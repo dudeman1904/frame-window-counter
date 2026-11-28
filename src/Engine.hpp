@@ -167,6 +167,7 @@ private:
     int64_t m_failTick = 0;
     int64_t m_lastProgress = -1;
     int m_stall = 0;
+    int m_logged = 0;
 
     // scan pass
     std::vector<TickState> m_base;
