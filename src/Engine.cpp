@@ -14,7 +14,11 @@ namespace {
 constexpr float kTickDt = 1.f / 240.f;
 constexpr int64_t kMaxTicks = 240 * 60 * 30; // give up on a 30 minute baseline
 constexpr int64_t kReuseGap = 8;             // reuse a snapshot if the next input is this close
+int64_t g_pp = 0;                            // raw progress since run start (2 units per tick)
 int g_logged = 0;                            // how many injected inputs were logged this run
+// GD 2.2081 advances m_gameState.m_currentProgress TWICE per physics tick; GDR2 macro frames are
+// m_currentProgress / 2 (ToastyReplay does exactly this for plain GDR playback).
+constexpr int kProgressPerTick = 2;
 constexpr int kStallLimit = 2000;            // steps without the tick counter moving
 constexpr int64_t kTailTicks = 720;          // alive this long after the last input => macro "finished"
 } // namespace
@@ -397,7 +401,7 @@ void Engine::inject(PlayLayer* pl, int64_t t) {
         if (g_logged < 6) {
             ++g_logged;
             log::info("inject #{}: frame={} (+offset {}) tick={} progress={} down={} p2={}",
-                      m_cursor, in.frame, m_offset, t, pl->m_gameState.m_currentProgress, in.down, in.player2);
+                      m_cursor, in.frame, m_offset, t, static_cast<int64_t>(pl->m_gameState.m_currentProgress), in.down, in.player2);
         }
         // NOTE: despite the binding's parameter name, this argument is "is player 2"
         // (xdBot and ToastyReplay both pass the macro's player2 flag straight through).
@@ -424,7 +428,10 @@ void Engine::onPreTick(PlayLayer* pl) {
         m_p0 = p;
         m_p0Valid = true;
     }
-    int64_t t = p - m_p0;
+    if (p < m_p0) m_p0 = p; // progress went backwards (reset); re-base
+    int64_t pp = p - m_p0;  // raw progress units since the run started
+    g_pp = pp;
+    int64_t t = pp / kProgressPerTick; // physics tick == macro frame
     m_t = t;
 
     switch (m_phase) {
@@ -456,9 +463,9 @@ void Engine::onPostTick(PlayLayer* pl) {
     int64_t t = m_t;
     if (m_phase == Phase::Scan) {
         if (m_scan != ScanState::Running) return;
-        if (t >= 0) {
-            if (static_cast<size_t>(t) >= m_base.size()) m_base.resize(static_cast<size_t>(t) + 4096);
-            m_base[static_cast<size_t>(t)] = this->capture(pl);
+        if (g_pp >= 0) {
+            if (static_cast<size_t>(g_pp) >= m_base.size()) m_base.resize(static_cast<size_t>(g_pp) + 4096);
+            m_base[static_cast<size_t>(g_pp)] = this->capture(pl);
         }
         if (m_died) {
             m_failTick = t;
@@ -494,9 +501,9 @@ void Engine::evaluateTest(PlayLayer* pl) {
         m_bs = BS::TestDone;
         return;
     }
-    if (m_cfg.earlyExit && t > m_convFrom && t >= 0 && static_cast<size_t>(t) < m_base.size() &&
-        m_base[static_cast<size_t>(t)].valid) {
-        if (sameState(this->capture(pl), m_base[static_cast<size_t>(t)])) {
+    if (m_cfg.earlyExit && t > m_convFrom && g_pp >= 0 && static_cast<size_t>(g_pp) < m_base.size() &&
+        m_base[static_cast<size_t>(g_pp)].valid) {
+        if (sameState(this->capture(pl), m_base[static_cast<size_t>(g_pp)])) {
             if (++m_conv >= 3) {
                 m_outcome = Outcome::Survived;
                 m_bs = BS::TestDone;
